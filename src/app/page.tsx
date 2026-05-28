@@ -56,8 +56,23 @@ export default function Home() {
 
   useEffect(() => {
     fetchData()
+    // Fallback poll in case Realtime connection drops
     const refresh = setInterval(fetchData, REFRESH_INTERVAL_MS)
     return () => clearInterval(refresh)
+  }, [fetchData])
+
+  // Realtime — re-fetch immediately when cron job updates the table
+  useEffect(() => {
+    const channel = supabase
+      .channel('parking-realtime')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'parking_locations' },
+        () => fetchData()
+      )
+      .subscribe()
+
+    return () => { supabase.removeChannel(channel) }
   }, [fetchData])
 
   // Update relative time display every minute
